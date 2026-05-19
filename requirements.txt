@@ -1,0 +1,7 @@
+ccxt
+ta
+requests
+pandas
+numpy
+yfinance
+python-dotenv
