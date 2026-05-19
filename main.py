@@ -136,7 +136,8 @@ def main() -> None:
                     trade_id, sig["asset"], sig["direction"],
                     sig["timeframe"], sig["price"], amount,
                 )
-                send_alert(signal_message(sig, amount))
+                cur_stats = get_stats()
+                send_alert(signal_message(sig, amount, cur_stats["wins"], cur_stats["losses"]))
                 fired_signals.add(sig_key)
 
                 print(

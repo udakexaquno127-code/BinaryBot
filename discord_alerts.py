@@ -16,9 +16,11 @@ def send_alert(msg: str) -> bool:
         return False
 
 
-def signal_message(sig: dict, amount: float) -> str:
+def signal_message(sig: dict, amount: float, total_wins: int, total_losses: int) -> str:
     d_emoji = "🟢" if sig["direction"] == "UP" else "🔴"
     reasons = "\n".join(f"> {r}" for r in sig["reasons"][:4])
+    total   = total_wins + total_losses
+    wr      = round(total_wins / total * 100, 1) if total else 0.0
     return (
         f"━━━━━━━━━━━━━━━━━━━━━\n"
         f"⚡ BINARY SIGNAL\n"
@@ -30,14 +32,19 @@ def signal_message(sig: dict, amount: float) -> str:
         f"> RSI: {sig['rsi']} | ADX: {sig['adx']}\n"
         f"> Tech: {sig['tech_score']}\n"
         f"{reasons}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📊 All Time: {total_wins}W / {total_losses}L ({wr}% WR)\n"
         f"━━━━━━━━━━━━━━━━━━━━━"
     )
 
 
 def outcome_message(
-    asset: str, direction: str, tf: str, outcome: str, pnl: float, balance: float
+    asset: str, direction: str, tf: str, outcome: str, pnl: float, balance: float,
+    total_wins: int, total_losses: int,
 ) -> str:
     emoji = "🏆 WIN" if outcome == "WIN" else "💔 LOSS"
+    total = total_wins + total_losses
+    wr    = round(total_wins / total * 100, 1) if total else 0.0
     return (
         f"━━━━━━━━━━━━━━━━━━━━━\n"
         f"{emoji}\n"
@@ -45,6 +52,8 @@ def outcome_message(
         f"{asset} {direction} | {tf}\n"
         f"> P&L: ${pnl:+.2f}\n"
         f"> Balance: ${balance:.2f}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📊 All Time: {total_wins}W / {total_losses}L ({wr}% WR)\n"
         f"━━━━━━━━━━━━━━━━━━━━━"
     )
 

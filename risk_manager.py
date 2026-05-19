@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 
 from config import BALANCE, RISK_PCT, MAX_CONSEC_LOSS, MAX_DAILY_TRADES
 
-JOURNAL_FILE = os.path.join(os.path.dirname(__file__), "trade_journal.json")
+_DATA_DIR    = os.environ.get("DATA_DIR", os.path.dirname(os.path.abspath(__file__)))
+JOURNAL_FILE = os.path.join(_DATA_DIR, "trade_journal.json")
 
 
 def load_journal() -> dict:

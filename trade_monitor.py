@@ -68,6 +68,7 @@ def check_expired_trades(webhook: str) -> None:
             send_alert(outcome_message(
                 trade["asset"], trade["direction"],
                 trade["timeframe"], outcome, pnl, stats["balance"],
+                stats["wins"], stats["losses"],
             ))
 
             print(
