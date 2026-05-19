@@ -80,7 +80,9 @@ def generate_signal(asset: str, timeframe: str) -> dict:
             confirmations += 1
             reasons.append(f"BTC Dom: {dom['dominance']}% (ETH bullish) ✅")
 
-    if contradictions > confirmations:
+    # Block only if 2+ fundamentals disagree AND outnumber confirmations
+    # (1 contradicting source shouldn't cancel a strong technical signal)
+    if contradictions >= 2 and contradictions > confirmations:
         return {"signal": False, "reason": "Too many contradictions"}
 
     final_confidence = min(100, tech["confidence"] + confirmations * 5)

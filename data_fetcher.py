@@ -6,13 +6,45 @@ import requests
 import pandas as pd
 import ccxt
 
+# Singleton — avoids repeated exchangeInfo calls and rate-limit hits
+_exchange = ccxt.mexc({"enableRateLimit": True})
+
+def _init_exchange() -> None:
+    """Pre-load markets once so fetch_ohlcv calls never trigger exchangeInfo."""
+    import time as _time
+    for attempt in range(5):
+        try:
+            _exchange.load_markets()
+            return
+        except Exception as e:
+            print(f"[MEXC] Market load attempt {attempt+1}/5 failed: {e}")
+            _time.sleep(3)
+    print("[MEXC] Warning: could not pre-load markets, will retry on demand")
+
+_init_exchange()
+
 
 def fetch_ohlcv(asset: str, timeframe: str, limit: int = 200) -> pd.DataFrame:
-    """Fetch OHLCV from MEXC via ccxt."""
-    exchange = ccxt.mexc()
+    """Fetch OHLCV from MEXC via ccxt. 10min is built by resampling 1m bars."""
     symbol = f"{asset}/USDT"
-    tf_map = {"15min": "15m", "30min": "30m", "1H": "1h", "1D": "1d"}
-    ohlcv = exchange.fetch_ohlcv(symbol, tf_map[timeframe], limit=limit)
+
+    if timeframe == "10min":
+        # MEXC caps 1m candles at 1000 per request; 500 gives ~50 10-min bars
+        raw = _exchange.fetch_ohlcv(symbol, "1m", limit=500)
+        df = pd.DataFrame(raw, columns=["timestamp", "open", "high", "low", "close", "volume"])
+        df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms")
+        df = df.set_index("timestamp")
+        df = df.resample("10min").agg({
+            "open":   "first",
+            "high":   "max",
+            "low":    "min",
+            "close":  "last",
+            "volume": "sum",
+        }).dropna().tail(limit).reset_index()
+        return df
+
+    tf_map = {"30min": "30m", "1H": "1h", "1D": "1d"}
+    ohlcv = _exchange.fetch_ohlcv(symbol, tf_map[timeframe], limit=limit)
     df = pd.DataFrame(ohlcv, columns=["timestamp", "open", "high", "low", "close", "volume"])
     df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms")
     return df

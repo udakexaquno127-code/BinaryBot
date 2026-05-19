@@ -6,7 +6,8 @@ import os
 def send_alert(msg: str) -> bool:
     webhook = os.environ.get("DISCORD_WEBHOOK", "")
     if not webhook:
-        print(f"[Discord] {msg}")
+        safe = msg.encode("ascii", errors="replace").decode("ascii")
+        print(f"[Discord] {safe}")
         return False
     try:
         r = requests.post(webhook, json={"content": msg}, timeout=5)

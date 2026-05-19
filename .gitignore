@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+bot.pid
+bot.log
+bot_err.log
+trade_journal.json

@@ -12,12 +12,39 @@ Run: python main.py
 
 from __future__ import annotations
 import os
+import sys
 import time
+import atexit
 from datetime import datetime, timezone, timedelta
+
+# Force UTF-8 stdout so emoji in print() don't crash on Windows
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# Use explicit path so the bot works regardless of working directory
+_HERE = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(_HERE, ".env"))
+
+# PID lock — prevent multiple instances running at once
+_PID_FILE = os.path.join(_HERE, "bot.pid")
+
+def _acquire_lock() -> None:
+    if os.path.exists(_PID_FILE):
+        try:
+            old_pid = int(open(_PID_FILE).read().strip())
+            import psutil
+            if psutil.pid_exists(old_pid):
+                print(f"[BinaryBot] Already running (PID {old_pid}). Exiting.")
+                sys.exit(1)
+        except Exception:
+            pass  # stale pid file — overwrite
+    with open(_PID_FILE, "w") as f:
+        f.write(str(os.getpid()))
+    atexit.register(lambda: os.remove(_PID_FILE) if os.path.exists(_PID_FILE) else None)
+
+_acquire_lock()
 
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK", "")
 
@@ -62,7 +89,7 @@ def main() -> None:
             # Check pause timer
             if pause_until and now < pause_until:
                 remaining = int((pause_until - now).total_seconds() / 60)
-                print(f"[{pkt_now()}] Paused — {remaining}min remaining")
+                print(f"[{pkt_now()}] Paused - {remaining}min remaining")
                 time.sleep(60)
                 continue
             else:
@@ -80,11 +107,12 @@ def main() -> None:
                 time.sleep(60)
                 continue
 
-            # Check max open trades
-            j          = load_journal()
-            open_count = len([t for t in j["trades"] if t.get("outcome") is None])
-            if open_count >= MAX_TRADES:
-                print(f"[{pkt_now()}] Max trades open ({open_count}) — waiting")
+            # Build set of already-open asset+timeframe combos to avoid double-entry
+            j = load_journal()
+            open_trades = [t for t in j["trades"] if t.get("outcome") is None]
+            open_combos = {f"{t['asset']}_{t['timeframe']}" for t in open_trades}
+            if len(open_trades) >= MAX_TRADES:
+                print(f"[{pkt_now()}] Max trades open ({len(open_trades)}) - waiting")
                 time.sleep(30)
                 continue
 
@@ -93,9 +121,11 @@ def main() -> None:
             signals = scan_all()
 
             for sig in signals:
-                sig_key = f"{sig['asset']}_{sig['timeframe']}_{sig['direction']}"
+                sig_key  = f"{sig['asset']}_{sig['timeframe']}_{sig['direction']}"
+                combo_key = f"{sig['asset']}_{sig['timeframe']}"
 
-                if sig_key in fired_signals:
+                # Skip if this asset+timeframe already has an open trade or was already fired
+                if sig_key in fired_signals or combo_key in open_combos:
                     continue
 
                 amount   = get_trade_amount()
@@ -110,7 +140,7 @@ def main() -> None:
                 fired_signals.add(sig_key)
 
                 print(
-                    f"  ✅ Signal: {sig['asset']} {sig['direction']} "
+                    f"  [SIGNAL] {sig['asset']} {sig['direction']} "
                     f"{sig['timeframe']} | {sig['confidence']}%"
                 )
 

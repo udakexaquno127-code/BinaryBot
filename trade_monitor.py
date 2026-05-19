@@ -13,7 +13,7 @@ from risk_manager import record_trade_close, get_stats
 from config import PAYOUT_PCT
 
 TF_MINUTES = {
-    "15min": 15,
+    "10min": 10,
     "30min": 30,
     "1H":    60,
     "1D":    1440,
