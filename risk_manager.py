@@ -9,7 +9,7 @@ import json
 import os
 from datetime import datetime, timezone
 
-from config import BALANCE, RISK_PCT, MAX_CONSEC_LOSS, MAX_DAILY_TRADES
+from config import BALANCE, RISK_PCT, MAX_CONSEC_LOSS
 
 _DATA_DIR    = os.environ.get("DATA_DIR", os.path.dirname(os.path.abspath(__file__)))
 JOURNAL_FILE = os.path.join(_DATA_DIR, "trade_journal.json")
@@ -22,10 +22,7 @@ def load_journal() -> dict:
                 return json.load(f)
     except Exception:
         pass
-    return {
-        "trades": [], "balance": BALANCE, "consec_losses": 0,
-        "daily_trades": 0, "last_reset_date": "",
-    }
+    return {"trades": [], "balance": BALANCE, "consec_losses": 0}
 
 
 def save_journal(j: dict) -> None:
@@ -46,15 +43,6 @@ def should_pause() -> tuple[bool, str]:
 
     if j["consec_losses"] >= MAX_CONSEC_LOSS:
         return True, f"⛔ {MAX_CONSEC_LOSS} consecutive losses — paused for 30 minutes"
-
-    today = datetime.now(timezone.utc).date().isoformat()
-    if j.get("last_reset_date") != today:
-        j["daily_trades"]    = 0
-        j["last_reset_date"] = today
-        save_journal(j)
-
-    if j["daily_trades"] >= MAX_DAILY_TRADES:
-        return True, f"⛔ Daily trade limit ({MAX_DAILY_TRADES}) reached"
 
     if j["balance"] < 5.0:
         return True, "⛔ Balance below $5 — stop trading"
@@ -78,7 +66,6 @@ def record_trade_open(
         "outcome":   None,
         "pnl":       None,
     })
-    j["daily_trades"] += 1
     save_journal(j)
     return trade_id
 
