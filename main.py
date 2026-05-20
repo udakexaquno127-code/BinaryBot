@@ -49,7 +49,7 @@ _acquire_lock()
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK", "")
 
 from signal_generator import scan_all
-from trade_monitor    import check_expired_trades, register_trade
+from trade_monitor    import check_expired_trades, register_trade, recover_open_trades
 from risk_manager     import (
     get_trade_amount, should_pause, record_trade_open, get_stats, load_journal,
 )
@@ -65,6 +65,7 @@ def pkt_now() -> str:
 
 def main() -> None:
     print(f"[{pkt_now()}] BinaryBot starting...")
+    recover_open_trades()
 
     send_alert(
         f"━━━━━━━━━━━━━━━━━━━━━\n"
@@ -72,7 +73,7 @@ def main() -> None:
         f"━━━━━━━━━━━━━━━━━━━━━\n"
         f"Assets: BTC + ETH\n"
         f"Timeframes: 10min 30min 1H 1D\n"
-        f"Min Confidence: 70%\n"
+        f"Min Confidence: 60%\n"
         f"Risk: 5% per trade\n"
         f"⚡ Scanning 24/7\n"
         f"━━━━━━━━━━━━━━━━━━━━━"
@@ -80,7 +81,10 @@ def main() -> None:
 
     last_stats_time = datetime.now(timezone.utc)
     pause_until     = None
-    fired_signals: set[str] = set()
+    # Cooldown per signal key — prevents re-entry before the timeframe expires.
+    # Keys: "ASSET_TF_DIR", values: datetime when last fired.
+    fired_cooldowns: dict[str, datetime] = {}
+    TF_COOLDOWN_MINS = {"10min": 10, "30min": 30, "1H": 60, "1D": 1440}
 
     while True:
         try:
@@ -121,16 +125,22 @@ def main() -> None:
             signals = scan_all()
 
             for sig in signals:
-                sig_key  = f"{sig['asset']}_{sig['timeframe']}_{sig['direction']}"
+                sig_key   = f"{sig['asset']}_{sig['timeframe']}_{sig['direction']}"
                 combo_key = f"{sig['asset']}_{sig['timeframe']}"
 
-                # Skip if this asset+timeframe already has an open trade or was already fired
-                if sig_key in fired_signals or combo_key in open_combos:
+                # Skip if this asset+timeframe already has an open trade
+                if combo_key in open_combos:
+                    continue
+
+                # Skip if within cooldown for this exact direction (prevents duplicate re-entry)
+                cooldown_mins = TF_COOLDOWN_MINS.get(sig["timeframe"], 60)
+                last_fired = fired_cooldowns.get(sig_key)
+                if last_fired and (now - last_fired).total_seconds() / 60 < cooldown_mins:
                     continue
 
                 amount   = get_trade_amount()
                 trade_id = record_trade_open(
-                    sig["asset"], sig["direction"], sig["timeframe"], amount
+                    sig["asset"], sig["direction"], sig["timeframe"], amount, sig["price"]
                 )
                 register_trade(
                     trade_id, sig["asset"], sig["direction"],
@@ -138,7 +148,7 @@ def main() -> None:
                 )
                 cur_stats = get_stats()
                 send_alert(signal_message(sig, amount, cur_stats["wins"], cur_stats["losses"]))
-                fired_signals.add(sig_key)
+                fired_cooldowns[sig_key] = now
 
                 print(
                     f"  [SIGNAL] {sig['asset']} {sig['direction']} "
@@ -147,10 +157,6 @@ def main() -> None:
 
             if not signals:
                 print(f"[{pkt_now()}] No signals found this scan")
-
-            # Clear fired signals after 20 to allow re-entry
-            if len(fired_signals) > 20:
-                fired_signals.clear()
 
             # Send hourly stats
             if (now - last_stats_time).total_seconds() >= 3600:

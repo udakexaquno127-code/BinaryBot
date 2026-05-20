@@ -22,6 +22,37 @@ TF_MINUTES = {
 _open_trades: dict = {}  # trade_id → trade info
 
 
+def recover_open_trades() -> None:
+    """On startup, reload any open trades from the journal into _open_trades.
+    Trades whose expiry has already passed are resolved immediately next check."""
+    from risk_manager import load_journal
+    j = load_journal()
+    recovered = 0
+    for t in j["trades"]:
+        if t.get("outcome") is not None:
+            continue
+        trade_id = t["id"]
+        if trade_id in _open_trades:
+            continue
+        try:
+            open_time  = datetime.fromisoformat(t["open_time"])
+            mins       = TF_MINUTES.get(t["timeframe"], 30)
+            expires_at = open_time + timedelta(minutes=mins)
+            _open_trades[trade_id] = {
+                "asset":       t["asset"],
+                "direction":   t["direction"],
+                "timeframe":   t["timeframe"],
+                "entry_price": t.get("price", 0),
+                "amount":      t["amount"],
+                "expires_at":  expires_at,
+            }
+            recovered += 1
+        except Exception as e:
+            print(f"  [Monitor] Could not recover trade {trade_id}: {e}")
+    if recovered:
+        print(f"  [Monitor] Recovered {recovered} open trade(s) from journal")
+
+
 def register_trade(
     trade_id: str, asset: str, direction: str,
     timeframe: str, entry_price: float, amount: float,

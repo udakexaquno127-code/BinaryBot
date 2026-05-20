@@ -51,20 +51,21 @@ def should_pause() -> tuple[bool, str]:
 
 
 def record_trade_open(
-    asset: str, direction: str, timeframe: str, amount: float
+    asset: str, direction: str, timeframe: str, amount: float, price: float = 0.0
 ) -> str:
     """Record a new trade. Returns trade ID."""
     j = load_journal()
     trade_id = f"{asset}_{direction}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
     j["trades"].append({
-        "id":        trade_id,
-        "asset":     asset,
-        "direction": direction,
-        "timeframe": timeframe,
-        "amount":    amount,
-        "open_time": datetime.now(timezone.utc).isoformat(),
-        "outcome":   None,
-        "pnl":       None,
+        "id":          trade_id,
+        "asset":       asset,
+        "direction":   direction,
+        "timeframe":   timeframe,
+        "amount":      amount,
+        "price":       price,
+        "open_time":   datetime.now(timezone.utc).isoformat(),
+        "outcome":     None,
+        "pnl":         None,
     })
     save_journal(j)
     return trade_id
