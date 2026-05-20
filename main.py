@@ -80,7 +80,6 @@ def main() -> None:
     )
 
     last_stats_time = datetime.now(timezone.utc)
-    pause_until     = None
     # Cooldown per signal key — prevents re-entry before the timeframe expires.
     # Keys: "ASSET_TF_DIR", values: datetime when last fired.
     fired_cooldowns: dict[str, datetime] = {}
@@ -90,15 +89,6 @@ def main() -> None:
         try:
             now = datetime.now(timezone.utc)
 
-            # Check pause timer
-            if pause_until and now < pause_until:
-                remaining = int((pause_until - now).total_seconds() / 60)
-                print(f"[{pkt_now()}] Paused - {remaining}min remaining")
-                time.sleep(60)
-                continue
-            else:
-                pause_until = None
-
             # Check expired trades first
             check_expired_trades(DISCORD_WEBHOOK)
 
@@ -106,8 +96,6 @@ def main() -> None:
             paused, reason = should_pause()
             if paused:
                 send_alert(pause_message(reason))
-                if "consecutive" in reason:
-                    pause_until = now + timedelta(minutes=30)
                 time.sleep(60)
                 continue
 

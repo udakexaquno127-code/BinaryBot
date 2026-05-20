@@ -2,14 +2,13 @@
 Risk Management
 ================
 Fixed fractional sizing. NO martingale. Ever.
-Pauses after consecutive losses.
 """
 
 import json
 import os
 from datetime import datetime, timezone
 
-from config import BALANCE, RISK_PCT, MAX_CONSEC_LOSS
+from config import BALANCE, RISK_PCT
 
 _DATA_DIR    = os.environ.get("DATA_DIR", os.path.dirname(os.path.abspath(__file__)))
 JOURNAL_FILE = os.path.join(_DATA_DIR, "trade_journal.json")
@@ -22,7 +21,7 @@ def load_journal() -> dict:
                 return json.load(f)
     except Exception:
         pass
-    return {"trades": [], "balance": BALANCE, "consec_losses": 0}
+    return {"trades": [], "balance": BALANCE}
 
 
 def save_journal(j: dict) -> None:
@@ -40,9 +39,6 @@ def get_trade_amount() -> float:
 def should_pause() -> tuple[bool, str]:
     """Check if bot should pause trading."""
     j = load_journal()
-
-    if j["consec_losses"] >= MAX_CONSEC_LOSS:
-        return True, f"⛔ {MAX_CONSEC_LOSS} consecutive losses — paused for 30 minutes"
 
     if j["balance"] < 5.0:
         return True, "⛔ Balance below $5 — stop trading"
@@ -83,12 +79,6 @@ def record_trade_close(trade_id: str, outcome: str, pnl: float) -> None:
             break
 
     j["balance"] = round(j["balance"] + pnl, 2)
-
-    if outcome == "LOSS":
-        j["consec_losses"] = j.get("consec_losses", 0) + 1
-    else:
-        j["consec_losses"] = 0
-
     save_journal(j)
 
 
@@ -101,11 +91,10 @@ def get_stats() -> dict:
     total_pnl = sum(t["pnl"] for t in trades)
     win_rate  = len(wins) / len(trades) * 100 if trades else 0
     return {
-        "balance":       j["balance"],
-        "total":         len(trades),
-        "wins":          len(wins),
-        "losses":        len(losses),
-        "win_rate":      round(win_rate, 1),
-        "total_pnl":     round(total_pnl, 2),
-        "consec_losses": j.get("consec_losses", 0),
+        "balance":   j["balance"],
+        "total":     len(trades),
+        "wins":      len(wins),
+        "losses":    len(losses),
+        "win_rate":  round(win_rate, 1),
+        "total_pnl": round(total_pnl, 2),
     }
