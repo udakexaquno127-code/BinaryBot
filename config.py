@@ -4,7 +4,7 @@ RISK_PCT         = 0.05      # 5% per trade = $1.10
 MAX_TRADES       = 8         # Max 1 per asset-timeframe combo (2 assets x 4 TFs)
 MAX_CONSEC_LOSS  = 3         # Pause after 3 consecutive losses
 PAYOUT_PCT       = 0.80      # 80% payout on win
-MIN_CONFIDENCE   = 70        # Minimum 70% confidence to signal
+MIN_CONFIDENCE   = 60        # Minimum 60% confidence to signal
 
 # Timeframes
 TIMEFRAMES = ["10min", "30min", "1H", "1D"]

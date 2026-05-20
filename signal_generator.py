@@ -24,7 +24,7 @@ def generate_signal(asset: str, timeframe: str) -> dict:
         return {"signal": False}
 
     tech = analyze_technical(df)
-    if tech["direction"] == "NEUTRAL" or tech["confidence"] < 50:
+    if tech["direction"] == "NEUTRAL" or tech["confidence"] < 40:
         return {"signal": False}
 
     direction = tech["direction"]
